@@ -6,7 +6,7 @@
         <Name>Main Hall Event</Name>
         <TotalCapacity>4092</TotalCapacity>
         <AvailableCapacity>4090</AvailableCapacity>
-        <QueriedAtUtc>2026-12-15T13:47:03.1942017+00:00</QueriedAtUtc>
+        <QueriedAtUtc>2026-12-15T14:07:48.6111008+00:00</QueriedAtUtc>
       </GetAvailabilityResult>
     </GetAvailabilityResponse>
   </s:Body>
