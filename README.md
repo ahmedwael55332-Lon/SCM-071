@@ -150,3 +150,113 @@ To start both services locally in one step (auto-generates a runtime `JWT_SIGNIN
      .\scripts\ci-cd.ps1
      ```
    - Jenkins declarative pipeline: [`Jenkinsfile`](./Jenkinsfile)
+
+## Step-by-Step Walkthrough (Trying Tasks 1–7)
+
+### Step 1 — Start Both Services & Generate Tokens (Tasks 1, 2 & 5)
+1. **Terminal 1** — start `TicketCapacityService` (`5002`) and `BookingService` (`5001`, `5003`):
+   ```powershell
+   $env:JWT_SIGNING_KEY = "my-local-test-signing-key-at-least-32-chars!"
+   .\scripts\run-local.ps1
+   ```
+2. **Terminal 2** — set the same runtime key and generate `User` and `Admin` tokens:
+   ```powershell
+   $env:JWT_SIGNING_KEY = "my-local-test-signing-key-at-least-32-chars!"
+   $userToken  = .\scripts\generate-token.ps1 -Username "user-2124071" -Role User
+   $adminToken = .\scripts\generate-token.ps1 -Username "admin-2124071" -Role Admin
+   $userHeaders  = @{ Authorization = "Bearer $userToken" }
+   $adminHeaders = @{ Authorization = "Bearer $adminToken" }
+   ```
+
+### Step 2 — Try the REST API, Swagger & Business Rule (Task 1)
+1. Open `http://localhost:5001/swagger` in a browser, click **Authorize**, and paste `$userToken` (or `$adminToken` for `PUT`/`DELETE`/`reset`).
+2. Or run in **Terminal 2**:
+   ```powershell
+   # Verify initial seed data (4092, 4097, 4102)
+   Invoke-RestMethod -Uri "http://localhost:5001/api/resources" -Headers $userHeaders
+
+   # Verify business rule enforcement (4 seats rejected with HTTP 400)
+   try { Invoke-RestMethod -Method Post -Uri "http://localhost:5001/api/bookings" -Headers $userHeaders -ContentType "application/json" -Body '{"resourceId":"4072-R1","attendeeName":"Demo User","seats":4}' } catch { $_.Exception.Response.StatusCode }
+
+   # Create a valid booking (2 seats -> HTTP 201, remainingCapacity = 4090 via gRPC)
+   $booking = Invoke-RestMethod -Method Post -Uri "http://localhost:5001/api/bookings" -Headers $userHeaders -ContentType "application/json" -Body '{"resourceId":"4072-R1","attendeeName":"Demo User","seats":2}'
+   $booking
+
+   # Get booking by ID (HTTP 200)
+   Invoke-RestMethod -Uri "http://localhost:5001/api/bookings/$($booking.id)" -Headers $userHeaders
+   ```
+
+### Step 3 — Try the WebSocket Live Notifications (Task 4)
+1. **Terminal 3** — connect the console client to `ws://localhost:5001/ws/bookings` and subscribe to `4072-R1`:
+   ```powershell
+   $env:JWT_SIGNING_KEY = "my-local-test-signing-key-at-least-32-chars!"
+   $userToken = .\scripts\generate-token.ps1 -Username "user-2124071" -Role User
+   dotnet run --project clients/WebSocketClient -- --url ws://localhost:5001/ws/bookings --resource 4072-R1 --token $userToken
+   ```
+2. Leave Terminal 3 open, then run `POST`, `PUT` (`Admin`), and `DELETE` (`Admin`) in **Terminal 2** to see `BookingCreated`, `BookingUpdated`, and `BookingCancelled` JSON events appear on the same open connection:
+   ```powershell
+   $b2 = Invoke-RestMethod -Method Post -Uri "http://localhost:5001/api/bookings" -Headers $userHeaders -ContentType "application/json" -Body '{"resourceId":"4072-R1","attendeeName":"WS Demo","seats":1}'
+   Invoke-RestMethod -Method Put -Uri "http://localhost:5001/api/bookings/$($b2.id)" -Headers $adminHeaders -ContentType "application/json" -Body '{"resourceId":"4072-R1","attendeeName":"WS Demo","seats":3}'
+   Invoke-RestMethod -Method Delete -Uri "http://localhost:5001/api/bookings/$($b2.id)" -Headers $adminHeaders
+   ```
+
+### Step 4 — Try the SOAP 1.1 Endpoint & Fault Handling (Task 3)
+1. With the booking from Step 2 still active (`4072-R1` at `4090`), run the SOAP client:
+   ```powershell
+   dotnet run --project clients/SoapClient
+   ```
+   - Returns `200 OK` with `<AvailableCapacity>4090</AvailableCapacity>` for `4072-R1`.
+   - Returns `500 InternalServerError` SOAP Fault (`RESOURCE_NOT_FOUND`) for `4072-R999`.
+2. Verify `/soap/*` is blocked on external port `5001`:
+   ```powershell
+   curl.exe -i "http://localhost:5001/soap/availability?singleWsdl"
+   ```
+
+### Step 5 — Try JWT & Role-Based Security (Task 5)
+```powershell
+# Missing token -> 401 Unauthorized
+curl.exe -i http://localhost:5001/api/resources
+
+# Non-admin (User) token on PUT -> 403 Forbidden
+try { Invoke-RestMethod -Method Put -Uri "http://localhost:5001/api/bookings/$($booking.id)" -Headers $userHeaders -ContentType "application/json" -Body '{"resourceId":"4072-R1","attendeeName":"Demo User","seats":3}' } catch { $_.Exception.Response.StatusCode }
+
+# Admin PUT and DELETE -> 200 OK, then reset seed data
+Invoke-RestMethod -Method Put -Uri "http://localhost:5001/api/bookings/$($booking.id)" -Headers $adminHeaders -ContentType "application/json" -Body '{"resourceId":"4072-R1","attendeeName":"Demo User","seats":3}'
+Invoke-RestMethod -Method Delete -Uri "http://localhost:5001/api/bookings/$($booking.id)" -Headers $adminHeaders
+Invoke-RestMethod -Method Post -Uri "http://localhost:5001/api/reset" -Headers $adminHeaders
+```
+*(Stop Terminal 1 `run-local.ps1` and Terminal 3 `WebSocketClient` with `Ctrl+C` before running Step 6.)*
+
+### Step 6 — Try Docker, Kubernetes & Automated Tests (Tasks 6 & 7a)
+```powershell
+# 1. Automated 11-test suite (Tasks 1-5 & 7a)
+dotnet build SCM-4072.sln
+dotnet run --project tests/IntegrationTests --no-build
+
+# 2. Docker container build & interservice REST/gRPC/SOAP verification (Task 6a)
+.\scripts\verify-docker.ps1
+
+# 3. Full CI/CD pipeline: build -> test -> Docker images -> Kubernetes deploy (Tasks 6b & 6c)
+.\scripts\ci-cd.ps1
+
+# 4. Inspect Kubernetes resources, demonstrate rolling update, and port-forward internal SOAP
+kubectl get all -n scm-4072
+kubectl rollout restart deployment/booking-service -n scm-4072
+kubectl rollout status deployment/booking-service -n scm-4072
+kubectl port-forward -n scm-4072 svc/booking-service-soap 15003:5003
+```
+*(While `port-forward` is running, query cluster SOAP from another terminal: `dotnet run --project clients/SoapClient -- http://localhost:15003/soap/availability`.)*
+
+## Saved Evidence Logs
+
+- [`docs/evidence/task3-soap-evidence.md`](./docs/evidence/task3-soap-evidence.md) — SOAP 1.1 valid response & Fault XML
+- [`docs/evidence/task4-websocket-evidence.md`](./docs/evidence/task4-websocket-evidence.md) — WebSocket console client subscription & live notifications
+- [`docs/evidence/task5-security-evidence.md`](./docs/evidence/task5-security-evidence.md) — JWT rejection (`401`), role restriction (`403`), and internal SOAP boundary (`403`)
+- [`docs/evidence/task6-docker-verification.log`](./docs/evidence/task6-docker-verification.log) — Docker container build & interservice verification log
+- [`docs/evidence/task6-k8s-evidence.log`](./docs/evidence/task6-k8s-evidence.log) — Kubernetes rolling update & `kubectl port-forward` verification log
+- [`docs/evidence/task6-cicd-execution.log`](./docs/evidence/task6-cicd-execution.log) — Automated CI/CD pipeline execution log
+- [`docs/evidence/task7-integration-tests.log`](./docs/evidence/task7-integration-tests.log) — Full 11-test integration suite output
+
+## Sources of External Code
+
+All application, client, test, manifest, and pipeline files in this repository are original implementation work for assignment `SCM-4072`, built using official open-source SDKs/packages (`ASP.NET Core`, `Grpc.AspNetCore`, `Google.Protobuf`, `CoreWCF`, `Microsoft.AspNetCore.Authentication.JwtBearer`, and `Swashbuckle.AspNetCore`) and official Microsoft container base images (`mcr.microsoft.com/dotnet/sdk:9.0` and `mcr.microsoft.com/dotnet/aspnet:9.0`).

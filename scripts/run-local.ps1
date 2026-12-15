@@ -30,7 +30,7 @@ $serviceAProc = $null
 try {
     Write-Host "Starting TicketCapacityService (gRPC HTTP/2 on http://localhost:5002)..." -ForegroundColor Cyan
     $serviceBProc = Start-Process -FilePath "dotnet" `
-        -ArgumentList @("run", "--project", (Join-Path $repoRoot "src\TicketCapacityService"), "--no-build") `
+        -ArgumentList @("run", "--project", "src\TicketCapacityService", "--no-build") `
         -WorkingDirectory $repoRoot `
         -PassThru -NoNewWindow
 
@@ -38,7 +38,7 @@ try {
 
     Write-Host "Starting BookingService (REST/WS on http://localhost:5001, internal SOAP on http://localhost:5003)..." -ForegroundColor Cyan
     $serviceAProc = Start-Process -FilePath "dotnet" `
-        -ArgumentList @("run", "--project", (Join-Path $repoRoot "src\BookingService"), "--no-build") `
+        -ArgumentList @("run", "--project", "src\BookingService", "--no-build") `
         -WorkingDirectory $repoRoot `
         -PassThru -NoNewWindow
 

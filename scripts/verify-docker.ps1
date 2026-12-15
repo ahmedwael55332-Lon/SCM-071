@@ -12,6 +12,18 @@ param(
 $ErrorActionPreference = "Stop"
 $repoRoot = Split-Path -Parent $PSScriptRoot
 
+function Invoke-Native {
+    param([scriptblock]$Command)
+    $prev = $ErrorActionPreference
+    $ErrorActionPreference = "Continue"
+    try {
+        & $Command
+    }
+    finally {
+        $ErrorActionPreference = $prev
+    }
+}
+
 function Resolve-ToolPath([string]$Preferred, [string]$ExeName) {
     if (Test-Path $Preferred) { return $Preferred }
     $cmd = Get-Command $ExeName -ErrorAction SilentlyContinue
@@ -31,36 +43,38 @@ $serviceAName = "scm-4072-booking-service"
 $serviceBImage = "${serviceBName}:${Tag}"
 $serviceAImage = "${serviceAName}:${Tag}"
 
-& $docker info *> $null
+Invoke-Native { & $docker info *> $null }
 if ($LASTEXITCODE -ne 0) {
     throw "Docker daemon is not running. Start Docker Desktop first."
 }
 
 Write-Host "Building $serviceBImage..." -ForegroundColor Cyan
-& $docker build -f (Join-Path $repoRoot "src\TicketCapacityService\Dockerfile") -t $serviceBImage $repoRoot
+Invoke-Native { & $docker build -f (Join-Path $repoRoot "src\TicketCapacityService\Dockerfile") -t $serviceBImage $repoRoot }
 if ($LASTEXITCODE -ne 0) { throw "Docker build failed for $serviceBImage" }
 
 Write-Host "Building $serviceAImage..." -ForegroundColor Cyan
-& $docker build -f (Join-Path $repoRoot "src\BookingService\Dockerfile") -t $serviceAImage $repoRoot
+Invoke-Native { & $docker build -f (Join-Path $repoRoot "src\BookingService\Dockerfile") -t $serviceAImage $repoRoot }
 if ($LASTEXITCODE -ne 0) { throw "Docker build failed for $serviceAImage" }
 
 try {
-    & $docker rm -f $serviceAName $serviceBName 2>$null | Out-Null
-    & $docker network inspect $network *> $null
+    Invoke-Native { & $docker rm -f $serviceAName $serviceBName 2>$null | Out-Null }
+    Invoke-Native { & $docker network inspect $network *> $null }
     if ($LASTEXITCODE -ne 0) {
-        & $docker network create $network | Out-Null
+        Invoke-Native { & $docker network create $network | Out-Null }
     }
 
     Write-Host "Starting container $serviceBName on network $network..." -ForegroundColor Cyan
-    & $docker run -d --name $serviceBName --network $network -p 5002:5002 $serviceBImage | Out-Null
+    Invoke-Native { & $docker run -d --name $serviceBName --network $network -p 5002:5002 $serviceBImage | Out-Null }
     if ($LASTEXITCODE -ne 0) { throw "Failed to start $serviceBName" }
 
     Write-Host "Starting container $serviceAName on network $network..." -ForegroundColor Cyan
-    & $docker run -d --name $serviceAName --network $network `
-        -p 5001:5001 -p 5003:5003 `
-        -e "TicketCapacityGrpcUrl=http://${serviceBName}:5002" `
-        -e "JWT_SIGNING_KEY=$SigningKey" `
-        $serviceAImage | Out-Null
+    Invoke-Native {
+        & $docker run -d --name $serviceAName --network $network `
+            -p 5001:5001 -p 5003:5003 `
+            -e "TicketCapacityGrpcUrl=http://${serviceBName}:5002" `
+            -e "JWT_SIGNING_KEY=$SigningKey" `
+            $serviceAImage | Out-Null
+    }
     if ($LASTEXITCODE -ne 0) { throw "Failed to start $serviceAName" }
 
     $ready = $false
@@ -100,7 +114,7 @@ try {
 }
 finally {
     if (-not $KeepRunning) {
-        & $docker rm -f $serviceAName $serviceBName 2>$null | Out-Null
-        & $docker network rm $network 2>$null | Out-Null
+        Invoke-Native { & $docker rm -f $serviceAName $serviceBName 2>$null | Out-Null }
+        Invoke-Native { & $docker network rm $network 2>$null | Out-Null }
     }
 }

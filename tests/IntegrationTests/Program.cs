@@ -2,6 +2,8 @@ using System.Diagnostics;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Net.NetworkInformation;
+using System.Net.Sockets;
 using System.Net.WebSockets;
 using System.Security.Cryptography;
 using System.Text;
@@ -22,9 +24,11 @@ if (!File.Exists(serviceBDll) || !File.Exists(serviceADll))
     throw new InvalidOperationException("Build the solution before running IntegrationTests.");
 }
 
-const int grpcPort = 15002;
-const int restPort = 15001;
-const int soapPort = 15003;
+var usedPorts = new HashSet<int>(
+    IPGlobalProperties.GetIPGlobalProperties().GetActiveTcpListeners().Select(ep => ep.Port));
+var grpcPort = GetFreePort(usedPorts);
+var restPort = GetFreePort(usedPorts);
+var soapPort = GetFreePort(usedPorts);
 var grpcUrl = $"http://127.0.0.1:{grpcPort}";
 var restUrl = $"http://127.0.0.1:{restPort}";
 var soapUrl = $"http://127.0.0.1:{soapPort}/soap/availability";
@@ -723,6 +727,21 @@ static void KillProcess(Process? proc)
     finally
     {
         proc.Dispose();
+    }
+}
+
+static int GetFreePort(HashSet<int> reservedPorts)
+{
+    while (true)
+    {
+        using var listener = new TcpListener(IPAddress.IPv6Any, 0);
+        listener.Server.DualMode = true;
+        listener.Start();
+        var port = ((IPEndPoint)listener.LocalEndpoint).Port;
+        if (reservedPorts.Add(port))
+        {
+            return port;
+        }
     }
 }
 

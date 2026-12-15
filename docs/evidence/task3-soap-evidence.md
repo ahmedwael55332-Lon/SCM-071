@@ -3,7 +3,7 @@
 ## 1. REST Transaction Triggered Before SOAP Call
 - Endpoint: `POST /api/bookings`
 - Request: `{"resourceId":"4072-R1","attendeeName":"SOAP Watcher","seats":2}`
-- Booking ID: `BKG-DB4A0309` (`Status: Confirmed`, `RemainingCapacity: 4090`)
+- Booking ID: `BKG-9C01E647` (`Status: Confirmed`, `RemainingCapacity: 4090`)
 
 ## 2. Valid SOAP 1.1 Response Reflecting REST Transaction (`4072-R1`)
 - Endpoint: `POST /soap/availability` (internal SOAP port `5003`)
@@ -18,7 +18,7 @@
         <Name>Main Hall Event</Name>
         <TotalCapacity>4092</TotalCapacity>
         <AvailableCapacity>4090</AvailableCapacity>
-        <QueriedAtUtc>2026-12-15T14:07:48.6111008+00:00</QueriedAtUtc>
+        <QueriedAtUtc>2026-12-15T18:30:45.5488574+00:00</QueriedAtUtc>
       </GetAvailabilityResult>
     </GetAvailabilityResponse>
   </s:Body>

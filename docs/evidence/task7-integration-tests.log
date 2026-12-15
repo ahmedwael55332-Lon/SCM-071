@@ -1,0 +1,81 @@
+﻿Starting TicketCapacityService on http://127.0.0.1:15002...
+Starting BookingService on http://127.0.0.1:15001 (SOAP http://127.0.0.1:15003/soap/availability, gRPC -> http://127.0.0.1:15002)...
+[TEST] 1. Initial personalized seed data (N=4072: 4072-R1=4092, 4072-R2=4097, 4072-R3=4102)... PASS
+[TEST] 2. OpenAPI/Swagger JSON served with request/response examples and Bearer security... PASS
+[TEST] 3. REST POST, GET by ID, PUT, DELETE synchronize capacity via gRPC... PASS
+[TEST] 4. Business rule boundaries enforced on POST and PUT (max 3 seats; rejected leaves state unchanged)... PASS
+[TEST] 5. Invalid resource ID and unknown booking ID return 404... [BookingService] warn: BookingService.Controllers.BookingsController[0]
+[BookingService]       gRPC ReserveCapacity failed for resource 4072-R999
+[BookingService]       Grpc.Core.RpcException: Status(StatusCode="NotFound", Detail="Resource '4072-R999' was not found.")
+[BookingService]          at BookingService.Controllers.BookingsController.<>c__DisplayClass6_0.<<Create>b__0>d.MoveNext() in C:\Users\Ramy Wael\.gemini\antigravity\scratch\SCM-071\src\BookingService\Controllers\BookingsController.cs:line 57
+PASS
+[TEST] 6. Duplicate release prevented at both REST and gRPC layers... PASS
+[TEST] 7. Insufficient capacity rejected (gRPC and REST) leaving state unchanged... [BookingService] warn: BookingService.Controllers.BookingsController[0]
+[BookingService]       gRPC ReserveCapacity failed for resource 4072-R2
+[BookingService]       Grpc.Core.RpcException: Status(StatusCode="ResourceExhausted", Detail="Insufficient capacity for '4072-R2'. Requested 2, available 1.")
+[BookingService]          at BookingService.Controllers.BookingsController.<>c__DisplayClass6_0.<<Create>b__0>d.MoveNext() in C:\Users\Ramy Wael\.gemini\antigravity\scratch\SCM-071\src\BookingService\Controllers\BookingsController.cs:line 57
+[BookingService] warn: BookingService.Controllers.BookingsController[0]
+[BookingService]       gRPC AdjustCapacity failed for booking BKG-99997B0C
+[BookingService]       Grpc.Core.RpcException: Status(StatusCode="ResourceExhausted", Detail="Insufficient capacity for '4072-R2'. Additional 1 seat(s) needed, available 0.")
+[BookingService]          at BookingService.Controllers.BookingsController.<>c__DisplayClass9_0.<<Update>b__0>d.MoveNext() in C:\Users\Ramy Wael\.gemini\antigravity\scratch\SCM-071\src\BookingService\Controllers\BookingsController.cs:line 208
+PASS
+[TEST] 8. gRPC failure (Service B stopped) fails REST calls and leaves state unchanged... [BookingService] warn: BookingService.Controllers.BookingsController[0]
+[BookingService]       gRPC ReserveCapacity failed for resource 4072-R3
+[BookingService]       Grpc.Core.RpcException: Status(StatusCode="Unavailable", Detail="Error connecting to subchannel.", DebugException="System.Net.Sockets.SocketException: No connection could be made because the target machine actively refused it.")
+[BookingService]        ---> System.Net.Sockets.SocketException (10061): No connection could be made because the target machine actively refused it.
+[BookingService]          at System.Net.Sockets.Socket.AwaitableSocketAsyncEventArgs.ThrowException(SocketError error, CancellationToken cancellationToken)
+[BookingService]          at System.Net.Sockets.Socket.AwaitableSocketAsyncEventArgs.System.Threading.Tasks.Sources.IValueTaskSource.GetResult(Int16 token)
+[BookingService]          at System.Net.Sockets.Socket.<ConnectAsync>g__WaitForConnectWithCancellation|285_0(AwaitableSocketAsyncEventArgs saea, ValueTask connectTask, CancellationToken cancellationToken)
+[BookingService]          at Grpc.Net.Client.Balancer.Internal.SocketConnectivitySubchannelTransport.TryConnectAsync(ConnectContext context, Int32 attempt)
+[BookingService]          --- End of inner exception stack trace ---
+[BookingService]          at Grpc.Net.Client.Balancer.Internal.ConnectionManager.PickAsync(PickContext context, Boolean waitForReady, CancellationToken cancellationToken)
+[BookingService]          at Grpc.Net.Client.Balancer.Internal.BalancerHttpHandler.SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+[BookingService]          at Grpc.Net.Client.Internal.GrpcCall`2.RunCall(HttpRequestMessage request, Nullable`1 timeout)
+[BookingService]          at BookingService.Controllers.BookingsController.<>c__DisplayClass6_0.<<Create>b__0>d.MoveNext() in C:\Users\Ramy Wael\.gemini\antigravity\scratch\SCM-071\src\BookingService\Controllers\BookingsController.cs:line 57
+[BookingService] warn: BookingService.Controllers.BookingsController[0]
+[BookingService]       gRPC AdjustCapacity failed for booking BKG-4EB24349
+[BookingService]       Grpc.Core.RpcException: Status(StatusCode="Unavailable", Detail="Error connecting to subchannel.", DebugException="System.Net.Sockets.SocketException: No connection could be made because the target machine actively refused it.")
+[BookingService]        ---> System.Net.Sockets.SocketException (10061): No connection could be made because the target machine actively refused it.
+[BookingService]          at System.Net.Sockets.Socket.AwaitableSocketAsyncEventArgs.ThrowException(SocketError error, CancellationToken cancellationToken)
+[BookingService]          at System.Net.Sockets.Socket.AwaitableSocketAsyncEventArgs.System.Threading.Tasks.Sources.IValueTaskSource.GetResult(Int16 token)
+[BookingService]          at System.Net.Sockets.Socket.<ConnectAsync>g__WaitForConnectWithCancellation|285_0(AwaitableSocketAsyncEventArgs saea, ValueTask connectTask, CancellationToken cancellationToken)
+[BookingService]          at Grpc.Net.Client.Balancer.Internal.SocketConnectivitySubchannelTransport.TryConnectAsync(ConnectContext context, Int32 attempt)
+[BookingService]          --- End of inner exception stack trace ---
+[BookingService]          at Grpc.Net.Client.Balancer.Internal.ConnectionManager.PickAsync(PickContext context, Boolean waitForReady, CancellationToken cancellationToken)
+[BookingService]          at Grpc.Net.Client.Balancer.Internal.BalancerHttpHandler.SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+[BookingService]          at Grpc.Net.Client.Internal.GrpcCall`2.RunCall(HttpRequestMessage request, Nullable`1 timeout)
+[BookingService]          at BookingService.Controllers.BookingsController.<>c__DisplayClass9_0.<<Update>b__0>d.MoveNext() in C:\Users\Ramy Wael\.gemini\antigravity\scratch\SCM-071\src\BookingService\Controllers\BookingsController.cs:line 208
+[BookingService] warn: BookingService.Controllers.BookingsController[0]
+[BookingService]       gRPC ReleaseCapacity failed for booking BKG-4EB24349
+[BookingService]       Grpc.Core.RpcException: Status(StatusCode="Unavailable", Detail="Error connecting to subchannel.", DebugException="System.Net.Sockets.SocketException: No connection could be made because the target machine actively refused it.")
+[BookingService]        ---> System.Net.Sockets.SocketException (10061): No connection could be made because the target machine actively refused it.
+[BookingService]          at System.Net.Sockets.Socket.AwaitableSocketAsyncEventArgs.ThrowException(SocketError error, CancellationToken cancellationToken)
+[BookingService]          at System.Net.Sockets.Socket.AwaitableSocketAsyncEventArgs.System.Threading.Tasks.Sources.IValueTaskSource.GetResult(Int16 token)
+[BookingService]          at System.Net.Sockets.Socket.<ConnectAsync>g__WaitForConnectWithCancellation|285_0(AwaitableSocketAsyncEventArgs saea, ValueTask connectTask, CancellationToken cancellationToken)
+[BookingService]          at Grpc.Net.Client.Balancer.Internal.SocketConnectivitySubchannelTransport.TryConnectAsync(ConnectContext context, Int32 attempt)
+[BookingService]          --- End of inner exception stack trace ---
+[BookingService]          at Grpc.Net.Client.Balancer.Internal.ConnectionManager.PickAsync(PickContext context, Boolean waitForReady, CancellationToken cancellationToken)
+[BookingService]          at Grpc.Net.Client.Balancer.Internal.BalancerHttpHandler.SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+[BookingService]          at Grpc.Net.Client.Internal.GrpcCall`2.RunCall(HttpRequestMessage request, Nullable`1 timeout)
+[BookingService]          at BookingService.Controllers.BookingsController.<>c__DisplayClass10_0.<<Delete>b__0>d.MoveNext() in C:\Users\Ramy Wael\.gemini\antigravity\scratch\SCM-071\src\BookingService\Controllers\BookingsController.cs:line 288
+[BookingService] warn: BookingService.Controllers.ResourcesController[0]
+[BookingService]       gRPC ResetData failed
+[BookingService]       Grpc.Core.RpcException: Status(StatusCode="Unavailable", Detail="Error connecting to subchannel.", DebugException="System.Net.Sockets.SocketException: No connection could be made because the target machine actively refused it.")
+[BookingService]        ---> System.Net.Sockets.SocketException (10061): No connection could be made because the target machine actively refused it.
+[BookingService]          at System.Net.Sockets.Socket.AwaitableSocketAsyncEventArgs.ThrowException(SocketError error, CancellationToken cancellationToken)
+[BookingService]          at System.Net.Sockets.Socket.AwaitableSocketAsyncEventArgs.System.Threading.Tasks.Sources.IValueTaskSource.GetResult(Int16 token)
+[BookingService]          at System.Net.Sockets.Socket.<ConnectAsync>g__WaitForConnectWithCancellation|285_0(AwaitableSocketAsyncEventArgs saea, ValueTask connectTask, CancellationToken cancellationToken)
+[BookingService]          at Grpc.Net.Client.Balancer.Internal.SocketConnectivitySubchannelTransport.TryConnectAsync(ConnectContext context, Int32 attempt)
+[BookingService]          --- End of inner exception stack trace ---
+[BookingService]          at Grpc.Net.Client.Balancer.Internal.ConnectionManager.PickAsync(PickContext context, Boolean waitForReady, CancellationToken cancellationToken)
+[BookingService]          at Grpc.Net.Client.Balancer.Internal.BalancerHttpHandler.SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+[BookingService]          at Grpc.Net.Client.Internal.GrpcCall`2.RunCall(HttpRequestMessage request, Nullable`1 timeout)
+[BookingService]          at BookingService.Controllers.ResourcesController.<>c__DisplayClass6_0.<<Reset>b__0>d.MoveNext() in C:\Users\Ramy Wael\.gemini\antigravity\scratch\SCM-071\src\BookingService\Controllers\ResourcesController.cs:line 107
+PASS
+[TEST] 9. Task 3: SOAP 1.1 WSDL, gRPC-backed availability reflecting REST booking, and SOAP Fault... [BookingService] warn: BookingService.Soap.AvailabilitySoapService[0]
+[BookingService]       SOAP GetAvailability rejected for 4072-R999: Resource '4072-R999' was not found.
+PASS
+[TEST] 10. Task 4: WebSocket JSON subscribe ack/error and live notifications for POST, PUT, DELETE... PASS
+[TEST] 11. Task 5: JWT validation (missing/invalid/expired/issuer/audience) and Admin-only PUT/DELETE (403)... PASS
+
+ALL 11 INTEGRATION TESTS PASSED.

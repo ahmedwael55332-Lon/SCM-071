@@ -1,0 +1,89 @@
+﻿**********************
+Windows PowerShell transcript start
+Start time: 20261215163931
+Username: DESKTOP-RGBGGN7\Ramy Wael
+RunAs User: DESKTOP-RGBGGN7\Ramy Wael
+Configuration Name: 
+Machine: DESKTOP-RGBGGN7 (Microsoft Windows NT 10.0.19045.0)
+Host Application: C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe -Command try { $OutputEncoding = [System.Text.UTF8Encoding]::new($false); [Console]::OutputEncoding = $OutputEncoding } catch {}; cd "C:\Users\Ramy Wael\.gemini\antigravity\scratch\SCM-071"
+$ErrorActionPreference = "Continue"
+$kubectl = "C:\Program Files\Docker\Docker\resources\bin\kubectl.exe"
+$logFile = "docs\evidence\task6-k8s-evidence.log"
+$runtimeKey = ([guid]::NewGuid().ToString("N") + [guid]::NewGuid().ToString("N"))
+
+Start-Transcript -Path $logFile -Force | Out-Null
+$pfRest = $null
+$pfSoap = $null
+try {
+    Write-Output "=== 1. Initial Pods & Services in scm-4072 ==="
+    & $kubectl get all -n scm-4072
+    & $kubectl get secrets -n scm-4072
+
+    Write-Output "`n=== 2. Apply Runtime JWT Secret & Demonstrate Rolling Update ==="
+    $secretYaml = & $kubectl create secret generic scm-4072-jwt-secret -n scm-4072 --from-literal="jwt-signing-key=$runtimeKey" --dry-run=client -o yaml
+    $secretYaml | & $kubectl apply -f -
+    & $kubectl rollout restart deployment/booking-service -n scm-4072
+    & $kubectl rollout status deployment/booking-service -n scm-4072 --timeout=120s
+    Write-Output "Pods after rolling update:"
+    & $kubectl get pods -n scm-4072 -o wide
+
+    Write-Output "`n=== 3. Verify Cluster Interservice Communication via kubectl port-forward ==="
+    $pfRest = Start-Process $kubectl -ArgumentList "port-forward -n scm-4072 svc/booking-service 15001:5001" -PassThru -NoNewWindow
+    $pfSoap = Start-Process $kubectl -ArgumentList "port-forward -n scm-4072 svc/booking-service-soap 15003:5003" -PassThru -NoNewWindow
+    Start-Sleep -Seconds 3
+
+    $userToken = .\scripts\generate-token.ps1 -Username "k8s-user" -Role User -SigningKey $runtimeKey
+    $adminToken = .\scripts\generate-token.ps1 -Username "k8s-admin" -Role Admin -SigningKey $runtimeKey
+
+    $created = Invoke-RestMethod -Method Post -Uri "http://localhost:15001/api/bookings" `
+        -Headers @{ Authorization = "Bearer $userToken" } `
+        -ContentType "application/json" `
+        -Body '{"resourceId":"4072-R1","attendeeName":"K8s Verifier","seats":2}'
+    Write-Output "K8s REST POST booking: id=$($created.id), remainingCapacity=$($created.remainingCapacity)"
+
+    $soapXml = Get-Content "docs\soap-requests\get-availability.xml" -Raw
+    $soapResp = Invoke-WebRequest -Method Post -Uri "http://localhost:15003/soap/availability" `
+        -ContentType "text/xml; charset=utf-8" `
+        -Headers @{ SOAPAction = '"http://scm-4072.local/soap/availability/IAvailabilitySoapService/GetAvailability"' } `
+        -Body $soapXml -UseBasicParsing
+    Write-Output "K8s SOAP GetAvailability HTTP $($soapResp.StatusCode):"
+    Write-Output $soapResp.Content
+
+    $resetResp = Invoke-RestMethod -Method Post -Uri "http://localhost:15001/api/reset" -Headers @{ Authorization = "Bearer $adminToken" }
+    Write-Output "K8s Reset: $($resetResp.message)"
+}
+finally {
+    if ($pfRest -and !$pfRest.HasExited) { Stop-Process -Id $pfRest.Id -Force -ErrorAction SilentlyContinue }
+    if ($pfSoap -and !$pfSoap.HasExited) { Stop-Process -Id $pfSoap.Id -Force -ErrorAction SilentlyContinue }
+    Stop-Transcript | Out-Null
+}
+Process ID: 12080
+PSVersion: 5.1.19041.6456
+PSEdition: Desktop
+PSCompatibleVersions: 1.0, 2.0, 3.0, 4.0, 5.0, 5.1.19041.6456
+BuildVersion: 10.0.19041.6456
+CLRVersion: 4.0.30319.42000
+WSManStackVersion: 3.0
+PSRemotingProtocolVersion: 2.3
+SerializationVersion: 1.1.0.1
+**********************
+=== 1. Initial Pods & Services in scm-4072 ===
+
+
+
+=== 2. Apply Runtime JWT Secret & Demonstrate Rolling Update ===
+
+
+
+Pods after rolling update:
+
+
+=== 3. Verify Cluster Interservice Communication via kubectl port-forward ===
+K8s REST POST booking: id=BKG-ECE7B7A6, remainingCapacity=4090
+K8s SOAP GetAvailability HTTP 200:
+<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"><s:Body><GetAvailabilityResponse xmlns="http://scm-4072.local/soap/availability"><GetAvailabilityResult xmlns:i="http://www.w3.org/2001/XMLSchema-instance"><ResourceId>4072-R1</ResourceId><Name>Main Hall Event</Name><TotalCapacity>4092</TotalCapacity><AvailableCapacity>4090</AvailableCapacity><QueriedAtUtc>2026-12-15T14:39:43.5229942+00:00</QueriedAtUtc></GetAvailabilityResult></GetAvailabilityResponse></s:Body></s:Envelope>
+K8s Reset: Ticket capacity data reset to initial seed state.
+**********************
+Windows PowerShell transcript end
+End time: 20261215163943
+**********************
