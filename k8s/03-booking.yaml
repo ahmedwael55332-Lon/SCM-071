@@ -1,0 +1,96 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: booking-service
+  namespace: scm-4072
+  labels:
+    app: booking-service
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: booking-service
+  template:
+    metadata:
+      labels:
+        app: booking-service
+    spec:
+      containers:
+        - name: booking-service
+          image: scm-4072-booking-service:v1.0.0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 5001
+            - name: soap
+              containerPort: 5003
+          env:
+            - name: RestPort
+              value: "5001"
+            - name: SoapPort
+              value: "5003"
+            - name: TicketCapacityGrpcUrl
+              value: "http://ticket-capacity-service.scm-4072.svc.cluster.local:5002"
+            - name: Jwt__Issuer
+              value: "scm-4072-auth"
+            - name: Jwt__Audience
+              value: "scm-4072-api"
+            - name: JWT_SIGNING_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: scm-4072-jwt-secret
+                  key: jwt-signing-key
+          readinessProbe:
+            httpGet:
+              path: /swagger/v1/swagger.json
+              port: 5001
+            initialDelaySeconds: 5
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /swagger/v1/swagger.json
+              port: 5001
+            initialDelaySeconds: 15
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 100m
+              memory: 192Mi
+            limits:
+              cpu: 500m
+              memory: 384Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: booking-service
+  namespace: scm-4072
+  labels:
+    app: booking-service
+spec:
+  type: NodePort
+  selector:
+    app: booking-service
+  ports:
+    - name: http
+      port: 5001
+      targetPort: 5001
+      nodePort: 30072
+      protocol: TCP
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: booking-service-soap
+  namespace: scm-4072
+  labels:
+    app: booking-service
+spec:
+  type: ClusterIP
+  selector:
+    app: booking-service
+  ports:
+    - name: soap
+      port: 5003
+      targetPort: 5003
+      protocol: TCP

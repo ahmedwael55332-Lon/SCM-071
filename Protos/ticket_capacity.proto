@@ -1,0 +1,67 @@
+syntax = "proto3";
+
+option csharp_namespace = "TicketCapacity.Grpc";
+
+package ticketcapacity.v1;
+
+service TicketCapacityService {
+  rpc GetAvailability (GetAvailabilityRequest) returns (AvailabilityResponse);
+  rpc ListResources (ListResourcesRequest) returns (ListResourcesResponse);
+  rpc ReserveCapacity (ReserveCapacityRequest) returns (CapacityMutationResponse);
+  rpc AdjustCapacity (AdjustCapacityRequest) returns (CapacityMutationResponse);
+  rpc ReleaseCapacity (ReleaseCapacityRequest) returns (CapacityMutationResponse);
+  rpc ResetData (ResetDataRequest) returns (ResetDataResponse);
+}
+
+message GetAvailabilityRequest {
+  string resource_id = 1;
+}
+
+message ListResourcesRequest {
+}
+
+message AvailabilityResponse {
+  string resource_id = 1;
+  string name = 2;
+  int32 total_capacity = 3;
+  int32 available_capacity = 4;
+}
+
+message ListResourcesResponse {
+  repeated AvailabilityResponse resources = 1;
+}
+
+message ReserveCapacityRequest {
+  string booking_id = 1;
+  string resource_id = 2;
+  int32 seats = 3;
+}
+
+message AdjustCapacityRequest {
+  string booking_id = 1;
+  string resource_id = 2;
+  int32 new_seats = 3;
+}
+
+message ReleaseCapacityRequest {
+  string booking_id = 1;
+  string resource_id = 2;
+}
+
+message CapacityMutationResponse {
+  bool success = 1;
+  string resource_id = 2;
+  string booking_id = 3;
+  int32 reserved_seats = 4;
+  int32 remaining_capacity = 5;
+  string message = 6;
+}
+
+message ResetDataRequest {
+}
+
+message ResetDataResponse {
+  bool success = 1;
+  string message = 2;
+  repeated AvailabilityResponse resources = 3;
+}

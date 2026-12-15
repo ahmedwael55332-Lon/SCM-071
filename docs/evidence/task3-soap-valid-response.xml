@@ -1,0 +1,13 @@
+<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/">
+  <s:Body>
+    <GetAvailabilityResponse xmlns="http://scm-4072.local/soap/availability">
+      <GetAvailabilityResult xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+        <ResourceId>4072-R1</ResourceId>
+        <Name>Main Hall Event</Name>
+        <TotalCapacity>4092</TotalCapacity>
+        <AvailableCapacity>4090</AvailableCapacity>
+        <QueriedAtUtc>2026-12-15T13:47:03.1942017+00:00</QueriedAtUtc>
+      </GetAvailabilityResult>
+    </GetAvailabilityResponse>
+  </s:Body>
+</s:Envelope>

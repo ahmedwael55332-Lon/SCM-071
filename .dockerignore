@@ -1,0 +1,11 @@
+**/bin/
+**/obj/
+.git/
+.vs/
+.vscode/
+docs/
+scripts/
+tests/
+clients/
+SCM_Lecture0456_Lab.docx
+*.md

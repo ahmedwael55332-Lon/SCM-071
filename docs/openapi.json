@@ -1,0 +1,869 @@
+{
+  "openapi": "3.0.1",
+  "info": {
+    "title": "Events Booking API (Assignment 4072)",
+    "description": "Service A (Booking) for Student ID 2124071. Business Rule: Reserve no more than 3 seats per booking.",
+    "version": "v1"
+  },
+  "paths": {
+    "/api/Bookings": {
+      "post": {
+        "tags": [
+          "Bookings"
+        ],
+        "summary": "Creates a new event booking after validating the seat limit rule and reserving capacity via gRPC.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateBookingRequest"
+              },
+              "examples": {
+                "validBooking": {
+                  "summary": "Valid 2-seat booking on 4072-R1",
+                  "value": {
+                    "resourceId": "4072-R1",
+                    "attendeeName": "Ada Lovelace",
+                    "seats": 2
+                  }
+                },
+                "ruleViolation": {
+                  "summary": "Invalid request exceeding 3-seat limit",
+                  "value": {
+                    "resourceId": "4072-R1",
+                    "attendeeName": "Ada Lovelace",
+                    "seats": 4
+                  }
+                }
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateBookingRequest"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateBookingRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingResponse"
+                },
+                "examples": {
+                  "createdBooking": {
+                    "summary": "Booking created and capacity reserved",
+                    "value": {
+                      "id": "BKG-4072A1B2",
+                      "resourceId": "4072-R1",
+                      "attendeeName": "Ada Lovelace",
+                      "seats": 2,
+                      "status": "Confirmed",
+                      "remainingCapacity": 4090,
+                      "createdAt": "2026-12-09T15:00:00Z",
+                      "updatedAt": "2026-12-09T15:00:00Z"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                },
+                "examples": {
+                  "businessRuleError": {
+                    "summary": "Business rule violation (\u003E 3 seats)",
+                    "value": {
+                      "code": "BUSINESS_RULE_VIOLATION",
+                      "message": "Business rule violation: Reserve no more than 3 seats per booking. Requested 4 seat(s); allowed range is 1 to 3.",
+                      "details": "Assignment 4072 (Events) limits each booking to at most 3 seats."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                },
+                "examples": {
+                  "insufficientCapacity": {
+                    "summary": "Insufficient capacity or duplicate release conflict",
+                    "value": {
+                      "code": "INSUFFICIENT_CAPACITY",
+                      "message": "Insufficient capacity for \u00274072-R1\u0027. Requested 3, available 1."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "Bookings"
+        ],
+        "summary": "Lists all bookings currently stored in Service A.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BookingResponse"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/Bookings/{id}": {
+      "get": {
+        "tags": [
+          "Bookings"
+        ],
+        "summary": "Retrieves a single booking by its unique ID.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Bookings"
+        ],
+        "summary": "Updates an existing active booking (Admin only) after enforcing the seat limit rule and adjusting capacity via gRPC.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateBookingRequest"
+              },
+              "examples": {
+                "adjustToThreeSeats": {
+                  "summary": "Update booking to 3 seats",
+                  "value": {
+                    "resourceId": "4072-R1",
+                    "attendeeName": "Ada Lovelace",
+                    "seats": 3
+                  }
+                }
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateBookingRequest"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateBookingRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                },
+                "examples": {
+                  "businessRuleError": {
+                    "summary": "Business rule violation (\u003E 3 seats)",
+                    "value": {
+                      "code": "BUSINESS_RULE_VIOLATION",
+                      "message": "Business rule violation: Reserve no more than 3 seats per booking. Requested 4 seat(s); allowed range is 1 to 3.",
+                      "details": "Assignment 4072 (Events) limits each booking to at most 3 seats."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                },
+                "examples": {
+                  "insufficientCapacity": {
+                    "summary": "Insufficient capacity or duplicate release conflict",
+                    "value": {
+                      "code": "INSUFFICIENT_CAPACITY",
+                      "message": "Insufficient capacity for \u00274072-R1\u0027. Requested 3, available 1."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Bookings"
+        ],
+        "summary": "Cancels an active booking (Admin only) and releases its reserved seats via gRPC. Duplicate cancellations are rejected.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                },
+                "examples": {
+                  "insufficientCapacity": {
+                    "summary": "Insufficient capacity or duplicate release conflict",
+                    "value": {
+                      "code": "INSUFFICIENT_CAPACITY",
+                      "message": "Insufficient capacity for \u00274072-R1\u0027. Requested 3, available 1."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ws/bookings": {
+      "get": {
+        "tags": [
+          "BookingService"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/": {
+      "get": {
+        "tags": [
+          "BookingService"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/resources": {
+      "get": {
+        "tags": [
+          "Resources"
+        ],
+        "summary": "Lists all event resources and their live ticket capacities from Service B via gRPC.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ResourceAvailabilityDto"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/resources/{resourceId}": {
+      "get": {
+        "tags": [
+          "Resources"
+        ],
+        "summary": "Gets live ticket capacity for a specific event resource from Service B via gRPC.",
+        "parameters": [
+          {
+            "name": "resourceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResourceAvailabilityDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/reset": {
+      "post": {
+        "tags": [
+          "Resources"
+        ],
+        "summary": "Resets both Service A bookings and Service B capacity seed data back to initial state (Admin only).",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResetResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "ApiErrorResponse": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "nullable": true
+          },
+          "message": {
+            "type": "string",
+            "nullable": true
+          },
+          "details": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false,
+        "example": {
+          "code": "BUSINESS_RULE_VIOLATION",
+          "message": "Business rule violation: Reserve no more than 3 seats per booking. Requested 4 seat(s); allowed range is 1 to 3.",
+          "details": "Assignment 4072 (Events) limits each booking to at most 3 seats."
+        }
+      },
+      "BookingResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "nullable": true
+          },
+          "resourceId": {
+            "type": "string",
+            "nullable": true
+          },
+          "attendeeName": {
+            "type": "string",
+            "nullable": true
+          },
+          "seats": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "status": {
+            "type": "string",
+            "nullable": true
+          },
+          "remainingCapacity": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "additionalProperties": false,
+        "example": {
+          "id": "BKG-4072A1B2",
+          "resourceId": "4072-R1",
+          "attendeeName": "Ada Lovelace",
+          "seats": 2,
+          "status": "Confirmed",
+          "remainingCapacity": 4090,
+          "createdAt": "2026-12-09T15:00:00Z",
+          "updatedAt": "2026-12-09T15:00:00Z"
+        }
+      },
+      "CreateBookingRequest": {
+        "required": [
+          "attendeeName",
+          "resourceId",
+          "seats"
+        ],
+        "type": "object",
+        "properties": {
+          "resourceId": {
+            "maxLength": 64,
+            "minLength": 1,
+            "type": "string",
+            "description": "Target event resource identifier (e.g. 4072-R1, 4072-R2, 4072-R3)."
+          },
+          "attendeeName": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string",
+            "description": "Name of the attendee making the booking."
+          },
+          "seats": {
+            "type": "integer",
+            "description": "Number of seats to reserve. Business rule: must be between 1 and 3 inclusive.",
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false,
+        "example": {
+          "resourceId": "4072-R1",
+          "attendeeName": "Ada Lovelace",
+          "seats": 2
+        }
+      },
+      "ProblemDetails": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "nullable": true
+          },
+          "title": {
+            "type": "string",
+            "nullable": true
+          },
+          "status": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "detail": {
+            "type": "string",
+            "nullable": true
+          },
+          "instance": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "additionalProperties": {}
+      },
+      "ResetResponseDto": {
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string",
+            "nullable": true
+          },
+          "resources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ResourceAvailabilityDto"
+            },
+            "nullable": true
+          }
+        },
+        "additionalProperties": false,
+        "example": {
+          "message": "Ticket capacity data reset to initial seed state.",
+          "resources": [
+            {
+              "resourceId": "4072-R1",
+              "name": "Main Hall Event",
+              "totalCapacity": 4092,
+              "availableCapacity": 4092
+            }
+          ]
+        }
+      },
+      "ResourceAvailabilityDto": {
+        "type": "object",
+        "properties": {
+          "resourceId": {
+            "type": "string",
+            "nullable": true
+          },
+          "name": {
+            "type": "string",
+            "nullable": true
+          },
+          "totalCapacity": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "availableCapacity": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false,
+        "example": {
+          "resourceId": "4072-R1",
+          "name": "Main Hall Event",
+          "totalCapacity": 4092,
+          "availableCapacity": 4090
+        }
+      },
+      "UpdateBookingRequest": {
+        "required": [
+          "attendeeName",
+          "seats"
+        ],
+        "type": "object",
+        "properties": {
+          "resourceId": {
+            "maxLength": 64,
+            "minLength": 0,
+            "type": "string",
+            "description": "Optional resource identifier; if supplied, it must match the booking\u0027s existing resourceId.",
+            "nullable": true
+          },
+          "attendeeName": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string",
+            "description": "Updated attendee name."
+          },
+          "seats": {
+            "type": "integer",
+            "description": "Updated number of seats. Business rule: must be between 1 and 3 inclusive.",
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false,
+        "example": {
+          "resourceId": "4072-R1",
+          "attendeeName": "Ada Lovelace",
+          "seats": 3
+        }
+      }
+    },
+    "securitySchemes": {
+      "Bearer": {
+        "type": "http",
+        "description": "Enter a signed JWT access token.",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      }
+    }
+  },
+  "security": [
+    {
+      "Bearer": []
+    }
+  ]
+}

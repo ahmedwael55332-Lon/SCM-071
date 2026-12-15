@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<soapenv:Envelope xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/" xmlns:tns="http://scm-4072.local/soap/availability">
+  <soapenv:Header/>
+  <soapenv:Body>
+    <tns:GetAvailability>
+      <tns:resourceId>4072-R999</tns:resourceId>
+    </tns:GetAvailability>
+  </soapenv:Body>
+</soapenv:Envelope>

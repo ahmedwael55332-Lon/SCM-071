@@ -1,0 +1,36 @@
+{
+  "studentId": "2124071",
+  "assignmentNumber": 4072,
+  "project": "Events",
+  "services": {
+    "serviceA": "Booking",
+    "serviceB": "Ticket capacity"
+  },
+  "kubernetes": {
+    "namespace": "scm-4072",
+    "serviceAImage": "scm-4072-booking-service",
+    "serviceBImage": "scm-4072-ticket-capacity-service"
+  },
+  "businessRule": {
+    "description": "Reserve no more than 3 seats per booking.",
+    "minSeatsPerBooking": 1,
+    "maxSeatsPerBooking": 3
+  },
+  "initialResources": [
+    {
+      "resourceId": "4072-R1",
+      "name": "Main Hall Event",
+      "initialCapacity": 4092
+    },
+    {
+      "resourceId": "4072-R2",
+      "name": "Studio Stage Event",
+      "initialCapacity": 4097
+    },
+    {
+      "resourceId": "4072-R3",
+      "name": "Outdoor Arena Event",
+      "initialCapacity": 4102
+    }
+  ]
+}

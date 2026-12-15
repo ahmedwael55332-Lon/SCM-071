@@ -1,0 +1,14 @@
+<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/">
+  <s:Body>
+    <s:Fault>
+      <faultcode>s:Client</faultcode>
+      <faultstring xml:lang="en-US">Resource '4072-R999' was not found.</faultstring>
+      <detail>
+        <AvailabilityFault xmlns="http://scm-4072.local/soap/availability" xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+          <Code>RESOURCE_NOT_FOUND</Code>
+          <Message>Resource '4072-R999' was not found.</Message>
+        </AvailabilityFault>
+      </detail>
+    </s:Fault>
+  </s:Body>
+</s:Envelope>
